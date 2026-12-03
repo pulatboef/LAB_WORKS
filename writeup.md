@@ -6,6 +6,10 @@
 
 ---
 
+![App Screenshot](images/wazuhdashboard.png)
+
+---
+
 ## 1. Objective
 
 Build a self-contained home SOC lab around **Wazuh** (open-source SIEM/XDR) to practise:
