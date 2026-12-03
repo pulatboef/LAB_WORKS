@@ -145,7 +145,7 @@ The plan started on **Oracle VirtualBox** and moved to **VMware Workstation Pro*
 ### 5.2 Ubuntu Server installation
 
 1. Choose your language and keyboard, then Ubuntu Server (not the minimized version).
-2. Network screen: select the adapter (ens33), then Edit IPv4 → Manual:
+2. Network screen: select the adapter (ens32), then Edit IPv4 → Manual:
 - Subnet 192.168.80.0/24
 - Address 192.168.80.10
 - Gateway 192.168.80.2
@@ -180,17 +180,11 @@ Notes:
 curl -sO https://packages.wazuh.com/4.14/wazuh-install.sh && sudo bash ./wazuh-install.sh -a
 ```
 
-Timeline from the installer output:
+![App Screenshot](images/wazuh%20installed.png)
 
-| Time | Stage |
-|---|---|
-| 16:55:01 | Installer started (Wazuh 4.14.11); passed hardware check |
-| 16:55:11 | Root, admin, indexer, Filebeat and dashboard certificates generated → `wazuh-install-files.tar` |
-| 16:55 → 16:57 | Wazuh indexer installed, started, security initialised |
-| 16:57 → 16:59 | Wazuh manager installed; vulnerability detection configured |
-| 16:59 → 17:00 | Filebeat installed and started |
-| 16:59 → 17:11 | Wazuh dashboard installed (**about 11 minutes**, slow; see §10) |
-| 17:11:35 | Installation finished; admin credentials printed |
+---
+
+![App Screenshot](images/password%20save.png)
 
 Credentials:
 - Dashboard user: `admin`.
@@ -198,7 +192,7 @@ Credentials:
   ```bash
   sudo tar -O -xvf wazuh-install-files.tar wazuh-install-files/wazuh-passwords.txt
   ```
-- **Security note:** the generated passwords were pasted into a chat during setup. That is acceptable for an isolated lab; in any real environment they would be rotated straight away.
+- **Security note:** the generated passwords were pasted. That is acceptable for an isolated lab; in any real environment they would be rotated straight away.
 
 ### 5.5 Post-install hardening
 
@@ -230,6 +224,8 @@ sudo systemctl status wazuh-indexer wazuh-manager wazuh-dashboard --no-pager | g
 - Same process as the server, with these differences: hostname `agent-linux`, IP **192.168.211.20**, 20 GB disk, `ubuntu-lv` extended to the full disk, OpenSSH installed.
 - Recommended sizing for an agent is 2 GB / 1 vCPU. The wizard default of 4 GB / 2 vCPU is more than an agent needs.
 
+![App Screenshot](images/linux%20agent%20ip%20setting.png)
+
 ### 6.2 Preparation
 
 ```bash
@@ -241,6 +237,8 @@ nc -zv 192.168.211.10 1514     # succeeded
 nc -zv 192.168.211.10 1515     # succeeded
 ```
 
+![App Screenshot](images/prep%20agent%20linux.png)
+
 ### 6.3 Agent enrolment
 
 - Dashboard → *Agents management → Summary → Deploy new agent* → Linux DEB amd64, server 192.168.211.10, name `agent-linux`, group default.
@@ -250,10 +248,34 @@ nc -zv 192.168.211.10 1515     # succeeded
   sudo systemctl enable --now wazuh-agent
   ```
 
+![App Screenshot](images/1.%20install%20the%20agent.png)
+
+---
+
+![App Screenshot](images/2.%20install%20the%20agent.png)
+
+---
+
+![App Screenshot](images/3.%20install%20the%20agent.png)
+
+---
+
+![App Screenshot](images/4.%20install%20the%20agent.png)
+
 ### 6.4 Validation
 
 - The agent showed as **Active** in the dashboard.
 - Failed SSH logins from the host (`ssh fakeuser@192.168.211.20`) produced sshd authentication-failure and non-existent-user alerts.
+
+![App Screenshot](images/5.%20install%20the%20agent.png)
+
+---
+
+![App Screenshot](images/7.%20testing%20with%20false%20data.png)
+
+---
+
+![App Screenshot](images/6.%20dashboard%20demonstration%20after%20many%20failure.png)
 
 ---
 
@@ -285,11 +307,45 @@ nc -zv 192.168.211.10 1515     # succeeded
 
 Note: Windows Firewall blocks incoming ping by default. This doesn't matter, because the agent connects outward to the server.
 
+![App Screenshot](images/windows%20agent%20ip%20settings.png)
+
+---
+
+![App Screenshot](images/8.%20testing%20connection%20windows%20agent.png)
+
+
+
 ### 7.4 Agent enrolment
 
 - Dashboard → Deploy new agent → Windows MSI, server 192.168.211.10, agent name `agent-windows`.
 - Ran the generated `Invoke-WebRequest … ; msiexec.exe /i … /q WAZUH_MANAGER='192.168.211.10' …` in an administrator PowerShell, then `NET START Wazuh`.
 - The agent showed as **Active**. Failed logons at the lock screen produced Windows logon-failure alerts (event 4625).
+
+![App Screenshot](images/9.%20deploy%20new%20agent.png)
+
+---
+
+![App Screenshot](images/10.%20deploy%201.png)
+
+---
+
+![App Screenshot](images/11.%20deploy%202.png)
+
+---
+
+![App Screenshot](images/13.%20start%20wazuh.png)
+
+---
+
+![App Screenshot](images/14.%20wazuh%20active.png)
+
+---
+
+![App Screenshot](images/check.png)
+
+---
+
+![App Screenshot](images/15.%20testing.png)
 
 ### 7.5 Sysmon
 
@@ -302,6 +358,16 @@ Invoke-WebRequest https://raw.githubusercontent.com/SwiftOnSecurity/sysmon-confi
 Get-Service Sysmon64      # Running
 ```
 
+![App Screenshot](images/16.sysmon.png)
+
+---
+
+![App Screenshot](images/17.sysmon%20active.png)
+
+---
+
+![App Screenshot](images/18.%20event%20viewer.png)
+
 ### 7.6 PowerShell script block logging
 
 PowerShell script block logging is off by default. It was enabled through the policy registry key:
@@ -310,6 +376,8 @@ PowerShell script block logging is off by default. It was enabled through the po
 New-Item -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging" -Force
 Set-ItemProperty -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging" -Name EnableScriptBlockLogging -Value 1
 ```
+
+![App Screenshot](images/0001.png)
 
 ---
 
@@ -320,6 +388,20 @@ Instead of editing `ossec.conf` on each Windows machine, the log-collection conf
 - **Dashboard:** *Agents management → Groups → windows → Files → agent.conf*
 - **On the manager:** `/var/ossec/etc/shared/windows/agent.conf`
 - `agent-windows` was assigned to the `windows` group.
+
+![App Screenshot](images/19.add%20group.png)
+
+---
+
+![App Screenshot](images/20.edit%20agents%20conf.png)
+
+---
+
+![App Screenshot](images/23.%20update%20agent.conf.png)
+
+---
+
+![App Screenshot](images/22.%20move%20agent.png)
 
 ### Final `agent.conf`
 
@@ -357,6 +439,16 @@ Application, Security and System are **not** listed here, because the agent's de
 | Config reached the agent | `Select-String "C:\Program Files (x86)\ossec-agent\shared\agent.conf" -Pattern "Defender\|PowerShell"` | Lines present |
 | Agent is reading the logs | `Select-String "...\ossec-agent\ossec.log" -Pattern "Analyzing event log"` | Application, Security, System, Sysmon/Operational, Windows Defender/Operational, PowerShell/Operational (15:08:37) |
 
+![App Screenshot](images/1111.png)
+
+---
+
+![App Screenshot](images/2222.png)
+
+---
+
+![App Screenshot](images/3333.png)
+
 ---
 
 ## 9. Detection validation
@@ -373,6 +465,10 @@ certutil.exe -urlcache -f https://www.google.com C:\Users\Public\test.txt
 
 `certutil` was **blocked by Defender through AMSI** ("This script contains malicious content and has been blocked by your antivirus software" / `ScriptContainedMaliciousContent`). The command never ran.
 
+![App Screenshot](images/4444.png)
+
+![App Screenshot](images/7777.png)
+
 ### 9.2 Alerts observed
 
 | Rule ID | Level | Description | Log source | Assessment |
@@ -388,6 +484,15 @@ certutil.exe -urlcache -f https://www.google.com C:\Users\Public\test.txt
 | 62128 | 3 | Defender platform running and healthy | Defender | Informational |
 | 4625 logon failures | — | Windows failed logon | Security | ✅ Wrong-password test |
 | sshd auth failures | — | SSH authentication failed / non-existent user | agent-linux | ✅ SSH test |
+
+---
+
+![App Screenshot](images/5555.png)
+
+---
+
+![App Screenshot](images/6666.png)
+
 
 ### 9.3 Useful searches and fields
 
