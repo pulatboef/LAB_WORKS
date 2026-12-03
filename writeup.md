@@ -25,9 +25,9 @@ The original plan was a **multi-node** Wazuh deployment. The options considered 
 
 | Option | Layout | RAM needed | What it teaches |
 |---|---|---|---|
-| A | 1 all-in-one node + 1 worker manager | ~10 GB | Manager clustering only |
-| B | 3 nodes (indexer cluster + master/worker managers + HAProxy) | ~18–22 GB | Full HA: indexer quorum and manager failover |
-| Single-node | 1 all-in-one server | ~8 GB | Wazuh itself: rules, decoders, alerts, agents |
+| A | 1 all-in-one node + 1 worker manager | min ~10 GB | Manager clustering only |
+| B | 3 nodes (indexer cluster + master/worker managers + HAProxy) | min ~18–22 GB | Full HA: indexer quorum and manager failover |
+| Single-node | 1 all-in-one server | min ~8 GB | Wazuh itself: rules, decoders, alerts, agents |
 
 **Decision: single-node (all-in-one).**
 
@@ -121,31 +121,44 @@ The plan started on **Oracle VirtualBox** and moved to **VMware Workstation Pro*
 
 ## 5. Build log: Wazuh server
 
+### 5.0 Prepare VMware
+
+1. Install VMware Workstation Pro. Broadcom says that for personal use, as of May 6th 2024 Workstation Pro is now free after registering for a customer account at support.broadcom.com.
+2. Download the ISOs.
+3. Fix the NAT subnet so the IPs above work. Go to Edit → Virtual Network Editor → Change Settings (needs admin) and select VMnet8 (NAT). Set the subnet to 192.168.211.0, mask 255.255.255.0, then click Apply.
+- VMware adds a NAT network (VMnet8) for you during installation, and the New Virtual Machine wizard configures the VM to use the default NAT network, so every new VM will land on this subnet automatically
+- On VMware NAT the gateway and DNS are at .2 (192.168.211.2) and your host is at .1. [Likely] DHCP hands out .128–.254, so the static addresses .10/.20/.30 won't clash with it.
+
+
+
 ### 5.1 VM creation (VMware)
 
-1. *File → New Virtual Machine → Typical*, using the Ubuntu Server 24.04 ISO. Guest OS: Ubuntu 64-bit.
-2. Disk: 60 GB, stored as a single file.
-3. Customize Hardware: 16 GB RAM, 6 vCPU (6 × 1 core), NAT adapter. Sound card removed. Virtualization engine options left unticked.
-4. Checked the wizard's summary page showed a 60 GB disk.
+1. File → New Virtual Machine → Typical. Choose "Installer disc image file" and select the Ubuntu ISO.
+2. If VMware offers "Easy Install", skip it or turn it off. Do the install by hand so you control the network and disk settings.
+3. Guest OS: Linux → Ubuntu 64-bit. Name it wazuh.
+4. Disk: 60 GB, Store as a single file.
+5. Click Customize Hardware:
+- Memory 16 GB, processors 6.
+- Network Adapter: NAT.
+- Remove the sound card and printer.
 
 ### 5.2 Ubuntu Server installation
 
-| Screen | Setting |
-|---|---|
-| Install type | Ubuntu Server (not minimized) |
-| Network | `ens32` → IPv4 Manual: subnet 192.168.211.0/24, address .10, gateway .2, DNS `192.168.211.2,1.1.1.1` |
-| Mirror | `http://uz.archive.ubuntu.com/ubuntu/` (passed tests) |
-| Storage | Entire disk, LVM. **`ubuntu-lv` extended from the default 28.996 GB to the full 57.996 GB.** |
-| Profile | Hostname `server`, user `asil` |
-| Ubuntu Pro | Skipped |
-| SSH | OpenSSH server installed |
-| Snaps | None |
-
-> **Pitfall avoided:** Ubuntu's installer only allocates about half the volume group to `/` by default. Without extending it, the Wazuh indexer would have run out of disk space early.
+1. Choose your language and keyboard, then Ubuntu Server (not the minimized version).
+2. Network screen: select the adapter (ens33), then Edit IPv4 → Manual:
+- Subnet 192.168.80.0/24
+- Address 192.168.80.10
+- Gateway 192.168.80.2
+- Name servers 192.168.80.2,1.1.1.1
+3. Leave the proxy blank and keep the default mirror.
+4. Storage: Use an entire disk. [Likely] Watch out here: the installer's default LVM layout only allocates part of the disk. On the summary screen, edit ubuntu-lv and set it to the maximum size, or you'll run out of space later.
+5. Profile: hostname server, plus your username and password.
+6. Skip Ubuntu Pro. Tick Install OpenSSH server. Don't select any snaps.
+7. Reboot. Remove the ISO if VMware prompts you to.
 
 ### 5.3 Post-install preparation
 
-Done over SSH from the host (`ssh asil@192.168.211.10`):
+Done over SSH from the host (`ssh server@192.168.211.10`):
 
 ```bash
 sudo apt update && sudo apt -y upgrade
@@ -154,6 +167,8 @@ sudo timedatectl set-timezone Asia/Tashkent
 timedatectl                                       # "System clock synchronized: yes"
 ping -c 3 packages.wazuh.com                      # 0% packet loss
 ```
+
+![App Screenshot](images/server%20ip%20settings.png)
 
 Notes:
 - `libssl3t64` / `openssl` updates were "deferred due to phasing". This is Ubuntu rolling updates out gradually, and is harmless.
